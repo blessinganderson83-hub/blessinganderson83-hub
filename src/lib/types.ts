@@ -60,6 +60,7 @@ export interface Order {
   status: OrderStatus;
   lead_id: string | null;
   notes: string | null;
+  payment_link: string | null;
   is_demo: boolean;
   created_at: string;
   updated_at: string;
