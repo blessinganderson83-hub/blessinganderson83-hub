@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home as HomeIcon, HelpCircle, LogOut, Menu, MessageCircle, Package, Settings, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: HomeIcon },
@@ -20,6 +21,7 @@ export default function Layout({ children }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { signOut } = useAuth();
 
   const isActive = (to: string) =>
     to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
@@ -52,13 +54,18 @@ export default function Layout({ children }: Props) {
     </Link>
   );
 
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
   const logout = (
     <button
-      onClick={() => navigate('/')}
+      onClick={handleSignOut}
       className="hidden items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 sm:flex"
     >
       <LogOut className="h-4 w-4" />
-      Exit dashboard
+      Sign out
     </button>
   );
 
@@ -83,11 +90,11 @@ export default function Layout({ children }: Props) {
           <nav className="flex flex-col gap-1 border-t border-neutral-100 p-3 md:hidden">
             {navLinks(() => setMenuOpen(false))}
             <button
-              onClick={() => { setMenuOpen(false); navigate('/'); }}
+              onClick={handleSignOut}
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-600 hover:bg-neutral-100"
             >
               <LogOut className="h-[18px] w-[18px]" />
-              Exit dashboard
+              Sign out
             </button>
           </nav>
         )}
