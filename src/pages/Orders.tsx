@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLeads, useOrders, useProducts } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
+import { toWhatsAppNumber, whatsappUrl } from '@/lib/whatsapp';
 import type { Order, OrderStatus } from '@/lib/types';
-import { CheckCircle2, ClipboardList, Loader2, Pencil, Plus, Trash2, X, AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, Copy, ExternalLink, Link2, Loader2, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string; classes: string }[] = [
   { value: 'pending', label: 'Pending', classes: 'bg-amber-100 text-amber-700' },
@@ -24,6 +25,7 @@ interface OrderForm {
   product_id: string;
   quantity: string;
   notes: string;
+  payment_link: string;
   lead_id: string | null;
 }
 
@@ -33,8 +35,30 @@ const emptyForm = (): OrderForm => ({
   product_id: '',
   quantity: '1',
   notes: '',
+  payment_link: '',
   lead_id: null,
 });
+
+const copyToClipboard = async (text: string): Promise<boolean> => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+};
 
 export default function Orders() {
   const { items, loading, error, refresh } = useOrders();
@@ -101,6 +125,7 @@ export default function Orders() {
       product_id: o.product_id ?? '',
       quantity: String(o.quantity),
       notes: o.notes ?? '',
+      payment_link: o.payment_link ?? '',
       lead_id: o.lead_id,
     });
     setErrors({});
@@ -116,6 +141,8 @@ export default function Orders() {
     if (!selectedProduct) e.product_id = 'Choose a product from your catalogue.';
     const qtyNum = Number(form.quantity);
     if (!Number.isInteger(qtyNum) || qtyNum < 1) e.quantity = 'Quantity must be a whole number, 1 or more.';
+    const link = form.payment_link.trim();
+    if (link && !/^https:\/\/\S+$/.test(link)) e.payment_link = 'The payment link must start with https://';
     setErrors(e);
     if (Object.keys(e).length > 0 || !selectedProduct) return;
 
@@ -128,6 +155,7 @@ export default function Orders() {
       quantity: qtyNum,
       total: selectedProduct.price * qtyNum,
       notes: form.notes.trim() || null,
+      payment_link: form.payment_link.trim() || null,
       lead_id: form.lead_id,
     };
 
@@ -157,6 +185,23 @@ export default function Orders() {
     }
     setToast({ type: 'success', text: `Order marked ${status}.` });
     refresh();
+  };
+
+  const handleCopyLink = async (o: Order) => {
+    if (!o.payment_link) return;
+    const ok = await copyToClipboard(o.payment_link);
+    setToast(
+      ok
+        ? { type: 'success', text: 'Payment link copied.' }
+        : { type: 'error', text: 'Could not copy the link. Long-press it to copy manually.' },
+    );
+  };
+
+  const shareLink = (o: Order) => {
+    if (!o.payment_link) return;
+    const number = o.phone ? toWhatsAppNumber(o.phone) : null;
+    const text = `Hello ${o.customer_name}, thank you for your order. Please complete your payment here: ${o.payment_link}`;
+    window.open(whatsappUrl(number, text), '_blank', 'noopener');
   };
 
   const remove = async () => {
@@ -289,6 +334,46 @@ export default function Orders() {
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-neutral-600">{o.notes}</p>
               )}
 
+              {o.payment_link && (
+                <div className="mt-3 rounded-lg border border-neutral-200 bg-white p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-500">
+                    <Link2 className="h-3.5 w-3.5" /> Payment link
+                  </p>
+                  <a
+                    href={o.payment_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 block truncate text-sm text-[#128C7E] hover:underline"
+                  >
+                    {o.payment_link}
+                  </a>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      className="btn-secondary px-2.5 py-1.5 text-xs"
+                      onClick={() => handleCopyLink(o)}
+                    >
+                      <Copy className="h-3.5 w-3.5" /> Copy link
+                    </button>
+                    <a
+                      className="btn-secondary px-2.5 py-1.5 text-xs"
+                      href={o.payment_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Open link
+                    </a>
+                    {o.phone && (
+                      <button
+                        className="btn-secondary px-2.5 py-1.5 text-xs"
+                        onClick={() => shareLink(o)}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-[#128C7E]" /> Share on WhatsApp
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3">
                 {STATUS_OPTIONS.map((s) => (
                   <button
@@ -387,6 +472,21 @@ export default function Orders() {
                     {selectedProduct ? naira(total) : '—'}
                   </div>
                 </div>
+              </div>
+              <div>
+                <label htmlFor="o-payment" className="label">Paystack payment link (optional)</label>
+                <input
+                  id="o-payment"
+                  type="url"
+                  className="input"
+                  value={form.payment_link}
+                  onChange={(e) => setForm({ ...form, payment_link: e.target.value })}
+                  placeholder="https://paystack.shop/pay/..."
+                />
+                <p className="mt-1 text-xs text-neutral-500">
+                  Paste the payment link from your Paystack account. Customers open it to pay you.
+                </p>
+                {errors.payment_link && <p className="error-text">{errors.payment_link}</p>}
               </div>
               <div>
                 <label htmlFor="o-notes" className="label">Notes (optional)</label>
