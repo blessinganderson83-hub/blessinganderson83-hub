@@ -4,7 +4,7 @@ import { useLeads, useOrders, useProducts } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
 import { toWhatsAppNumber, whatsappUrl } from '@/lib/whatsapp';
 import type { Order, OrderStatus } from '@/lib/types';
-import { AlertCircle, CheckCircle2, ClipboardList, Copy, ExternalLink, Link2, Loader2, MessageCircle, Pencil, Plus, Trash2, X, Wallet } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, Copy, ExternalLink, Link2, Loader2, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string; classes: string }[] = [
   { value: 'pending', label: 'Pending', classes: 'bg-amber-100 text-amber-700' },
@@ -473,11 +473,8 @@ export default function Orders() {
                   </div>
                 </div>
               </div>
-              <div className="rounded-lg border border-[#128C7E]/25 bg-[#128C7E]/5 p-3">
-                <label htmlFor="o-payment" className="label flex items-center gap-1.5">
-                  <Wallet className="h-4 w-4 text-[#128C7E]" />
-                  Paystack payment link (optional)
-                </label>
+              <div>
+                <label htmlFor="o-payment" className="label">Paystack payment link (optional)</label>
                 <input
                   id="o-payment"
                   type="url"
